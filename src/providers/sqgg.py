@@ -353,16 +353,22 @@ class UrllibSqggHttp:
 # --------------------------------------------------------------------------- 动作 ID 与大区
 
 
+_EXPORT_BLOCK = re.compile(r"\w+\.d\(t,\{(.*?)\}\)", re.DOTALL)
+_EXPORT_ENTRY = re.compile(r"(\w+):function\(\)\{return (\w+)\}")
+_ACTION_ID_ASSIGN = re.compile(r'(\w+)=\(0,\w+\.[\w$]+\)\("([0-9a-f]{40,42})"\)')
+ACTION_EXPORT_KEYS = ("VZ", "C4", "C0")
+
+
 def _parse_action_ids(script: str) -> ActionIds:
-    marker = script.find("C4:function(){return")
-    if marker < 0:
+    """从布局 chunk 提取 Server Action ID；只依赖结构特征，不依赖压缩变量名。"""
+    exports: dict[str, str] = {}
+    for block in _EXPORT_BLOCK.findall(script):
+        pairs = dict(_EXPORT_ENTRY.findall(block))
+        if any(key in pairs for key in ACTION_EXPORT_KEYS):
+            exports.update(pairs)
+    if not exports:
         raise SqggSchemaChanged("未能定位 Server Action 导出映射")
-    start = script.rfind("a.d(t,{", 0, marker)
-    if start < 0:
-        raise SqggSchemaChanged("未能定位 Server Action 导出映射")
-    block = script[start : marker + 2000]
-    exports = dict(re.findall(r"(\w+):function\(\)\{return (\w+)\}", block))
-    ids = dict(re.findall(r"(\w+)=\(0,s\.\$\)\(\"([0-9a-f]{40,42})\"\)", script))
+    ids = dict(_ACTION_ID_ASSIGN.findall(script))
     login = ids.get(exports.get("VZ", ""))
     checkin = ids.get(exports.get("C4", ""))
     userinfo = ids.get(exports.get("C0", ""))

@@ -359,6 +359,53 @@ def test_action_id_resolver_parses_layout_chunk() -> None:
     assert ids.userinfo == "e47f3b49dd5957b577d85abb533382e09fe6ee24"
 
 
+def test_action_id_resolver_parses_rebuilt_chunk_with_renamed_import_var() -> None:
+    """站点重建后 webpack 模块变量 s→n、赋值拆成多段且混有无赋值调用，仍应解析到动作 ID。"""
+    http = FakeHttp()
+    chunk_path = "/_next/static/chunks/app/layout-9c1d3a15bcdd3aa6.js"
+    http.texts["https://sqgg.cc/"] = f'<script src="{chunk_path}"></script>'
+    http.texts["https://sqgg.cc" + chunk_path] = (
+        "a.d(t,{BK:function(){return v},C0:function(){return u},C4:function(){return l},"
+        "Fl:function(){return o},VZ:function(){return s},vl:function(){return c}}),a(4590);"
+        'var n=a(8064),r=(0,n.$)("6634ffe4480fe0741d75fcdbb9c4c50e3d70fa40");'
+        '(0,n.$)("2d5213f0c01442fb0ff7f25d0b039cae8ac5399e"),'
+        '(0,n.$)("d6d9a1f1660f4251c425dd294964df7d6e1aa4fe");'
+        'var s=(0,n.$)("bc7bfa13b6c407306dbb20eed4c1b296cd454b00"),'
+        'o=(0,n.$)("61259f74dd1b8d3a60fb12fbc407f664b61fdf19"),'
+        'l=(0,n.$)("ca18bf21f3544b0d8dd37c2d7c3cf8ffca1c01c5"),'
+        'u=(0,n.$)("e47f3b49dd5957b577d85abb533382e09fe6ee24"),'
+        'v=(0,n.$)("bcafcb735469bb93e6ff81617f692d6dcf74d592"),'
+        'c=(0,n.$)("79a0cbd7a61fb6d5ae5e187360b5e4bb45733d12")'
+    )
+
+    ids = ActionIdResolver(http).resolve()
+
+    assert ids.login == "bc7bfa13b6c407306dbb20eed4c1b296cd454b00"
+    assert ids.checkin == "ca18bf21f3544b0d8dd37c2d7c3cf8ffca1c01c5"
+    assert ids.userinfo == "e47f3b49dd5957b577d85abb533382e09fe6ee24"
+
+
+def test_action_id_resolver_does_not_depend_on_minified_names() -> None:
+    """webpack 运行时变量与导出对象变量改名后，解析不应依赖任何具体单字母命名。"""
+    http = FakeHttp()
+    chunk_path = "/_next/static/chunks/app/layout-abcdef0123456789.js"
+    http.texts["https://sqgg.cc/"] = f'<script src="{chunk_path}"></script>'
+    login_id, checkin_id, userinfo_id = "1" * 41, "2" * 41, "3" * 41
+    http.texts["https://sqgg.cc" + chunk_path] = (
+        "z.d(t,{C4:function(){return q1},VZ:function(){return q2},C0:function(){return q3}});"
+        "var m=z(777);"
+        'var q2=(0,m.$)("' + login_id + '"),'
+        'q1=(0,m.$)("' + checkin_id + '"),'
+        'q3=(0,m.$)("' + userinfo_id + '");'
+    )
+
+    ids = ActionIdResolver(http).resolve()
+
+    assert ids.login == login_id
+    assert ids.checkin == checkin_id
+    assert ids.userinfo == userinfo_id
+
+
 def test_environment_resolver_reads_home_payload() -> None:
     http = FakeHttp()
     http.texts["https://sqgg.cc/"] = (
