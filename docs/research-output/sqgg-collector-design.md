@@ -127,14 +127,15 @@ class ActionIds:
 ```text
 GET https://sqgg.cc/                      → 79 KB HTML
 正则 /_next/static/chunks/app/layout-(\w+)\.js → 构建哈希 + chunk 路径
-GET chunk                                  → 定位 "a.d(t,{BK:"
-  ├─ (\w+):function\(\)\{return (\w+)\}     → C4→d, VZ→n, C0→u, vl→c
-  └─ (\w+)=\(0,s\.\$\)\("([0-9a-f]{40})"\)  → d→ca18bf21…, n→bc7bfa13e…
+GET chunk                                  → 只依赖结构特征，不依赖压缩变量名
+  ├─ \w+\.d\(t,\{(.*?)\}\)                  → 导出映射块（含 VZ/C4/C0 键）
+  ├─ (\w+):function\(\)\{return (\w+)\}     → C4→l, VZ→s, C0→u
+  └─ (\w+)=\(0,\w+\.[\w$]+\)\("([0-9a-f]{40,42})"\) → 变量→动作 ID
 ```
 
 - 缓存键为构建哈希，写入 `.cache/sqgg_actions.json`；哈希变化即重新发现。
 - 环境变量覆盖：`SQGG_LOGIN_ACTION` / `SQGG_CHECKIN_ACTION` / `SQGG_USERINFO_ACTION`，便于站点改版时人工兜底。
-- 解析失败抛 `SqggSchemaChanged("未能解析 Server Action 映射")`。
+- 解析失败抛 `SqggSchemaChanged("未能解析登录/签到/续期动作 ID")`。
 
 ### 4.3 HTTP 客户端
 
